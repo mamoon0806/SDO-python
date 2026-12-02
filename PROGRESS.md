@@ -115,3 +115,13 @@ Findings:
 - One ULP-level difference: KLD tie counts (see PORTING_NOTES) → KLD multcompare/KW p within 1e-6 relative.
 - Full suite: 65 passed. Repo pushed to github.com/mamoon0806/SDO-python.
 - Next (part 2): port the plot(predictionError) figure set (16 figures).
+
+## 2026-12-02 — Milestone 7, part 2 (prediction-error figures) — milestone 7 complete
+- `src/sdo/plot/prediction.py`: plotErrorStruct + error_v_state, px_v_x, error_rates, relative_error_rates,
+  pxDistance (violin/ksdensity port), testSig EDF/BS-distribution, assignPlotterProperties, helpers.
+- `scripts/run_demo.py` now saves the 17 prediction-error figures to `plots/demo/` (pred01–pred17).
+- Visual check against MATLAB `reference/matlab_figs_pred/pred01–17` (MATLAB saved 17 figures, not the 16 an
+  earlier entry said): same bars, heatmaps, cumulative curves, violins and EDFs. Only the random CI whiskers differ.
+- Tests: 5 new (axis-length quirk, paired resample, ksdensity defaults, 17-figure set, bar heights).
+  **70 pass.**
+- The full `sdoAnalysis_demo.m` is now reproduced end to end.

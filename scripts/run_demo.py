@@ -6,7 +6,7 @@ Steps (as the MATLAB demo):
   3. ppDataCell: shuffle (ISI, 1000)
   4. sdoMultiMat.compute: populateSDOArray3 for all xt x pp pairs, performStats, testStatSig
   5. smm.plot(XT_CH_NO, PP_CH_NO) -> plotHeader figure set + STIRPD
-  6. smm.getPredictionError(XT_CH_NO, PP_CH_NO) -> H1-H7 error summary (plots: not yet ported)
+  6. smm.getPredictionError(XT_CH_NO, PP_CH_NO) -> H1-H7 error summary + plot(predictionError) (17 figures)
 
 Usage:
   uv run python scripts/run_demo.py [--xt 6] [--pp 4] [--seed 0] [--lean] [--out plots/demo]
@@ -31,6 +31,7 @@ import numpy as np
 from sdo.compute import populate_sdo_array3
 from sdo.io import DEMO_PP, DEMO_XT, REPO_ROOT, load_pp_data, load_xt_data
 from sdo.plot.header import plot_header
+from sdo.plot.prediction import plot_prediction_error
 from sdo.predict import get_prediction_error
 from sdo.shuffle import shuffle_pp
 from sdo.state import discretize_xt
@@ -105,6 +106,11 @@ def main():
     for e in pe.error_struct:
         print(f"  {e['fieldname']:10s} {e['L0_running'].mean():7.3f} {e['L1_running'].mean():7.3f}"
               f" {e['KLD'].mean():7.3f} {e['logLikelihood'].mean():8.4f}")
+    pred_figs = plot_prediction_error(pe, rng=np.random.default_rng(a.seed + 2))
+    for name, fig in pred_figs.items():
+        fig.savefig(out / f"{name}.png", dpi=110)
+        plt.close(fig)
+    print(f"Saved {len(pred_figs)} prediction-error figures to {out}")
     print("COMPLETE!")
 
 

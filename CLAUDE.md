@@ -206,7 +206,7 @@ PORTING_NOTES.md               deviations, quirks and decisions
    *Check:* the shuffle-mean SDO is close to MATLAB's (relative error ≪ the shuffle std), and significance masks
    mostly agree.
 6. **Full demo.** *(done 2026-12-01)* Cover all xt×pp pairs and the full `plotHeader` figure set. `scripts/run_demo.py` reproduces `sdoAnalysis_demo.m` up to `smm.plot`, and saves figures to `plots/demo/`.
-7. **Prediction error (H1–H7).** *(part 1 ported and verified vs MATLAB 2026-12-02; plots pending)* Port `smm.getPredictionError` (`pxtDataCell`, `sdoMat.makeTransitionMatrices` / `getPredictionPxt`, `+SAT/+predict/+matrices/getH1–H7`, `SAT.predict.predictionError`, `testSig`) and its plots. This first needs an extended MATLAB export with the transition matrices, the predicted px1 per hypothesis, and the error structure.
+7. **Prediction error (H1–H7).** *(done 2026-12-02: numbers verified vs MATLAB, 17 figures ported)* Port `smm.getPredictionError` (`pxtDataCell`, `sdoMat.makeTransitionMatrices` / `getPredictionPxt`, `+SAT/+predict/+matrices/getH1–H7`, `SAT.predict.predictionError`, `testSig`) and its plots. This first needs an extended MATLAB export with the transition matrices, the predicted px1 per hypothesis, and the error structure.
 
 At the end of every milestone, add or extend a test in `tests/`, add a dated entry to `PROGRESS.md`, and stop for
 the user to review before starting the next one.

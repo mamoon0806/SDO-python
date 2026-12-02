@@ -137,3 +137,24 @@ different exact ties (sumt 33264 vs MATLAB 32082). Mean ranks are still identica
 relative change in the KW variance, which shows up in the KW p-value and the multcompare CIs/p-values for the
 KLD metric only. No significance decision changes. Rounding before tie detection does not reproduce MATLAB's
 grouping either, so the faithful implementation is kept and the golden test uses rtol 1e-6 for KLD.
+
+## Milestone 7, part 2: plot(predictionError) (2026-12-02)
+`src/sdo/plot/prediction.py` ports `predictionError.plot` → `plotErrorStruct.m` and its plotters
+(`error_v_state`, `px_v_x`, `error_rates`, `relative_error_rates`, `pxDistance` ×3, `testSig` ×5 → 17 figures,
+the same count and order as `reference/matlab_figs_pred/pred01–17`). Notes:
+- **Quirks kept:**
+  - `pxDistance` bootstraps with `randi(N_SPIKES, N_DRAWS)`, an N_DRAWS×N_DRAWS index matrix, so each bootstrap
+    median uses 1000 samples rather than N_SPIKES (444).
+  - The `getidealaxislength 'min'` branch divides by `denom` twice (`round(ceil(Y/denom)/denom*1.5)`), so single-digit
+    minima can be raised (5 → 8). This only matters for testSig x-ranges with 1 < eMin < 10.
+  - The violin legend includes the errorbar as "data1", as MATLAB's auto-updating legend does.
+- **Not computed:** `testSig`'s `anova1`/`multcompare` tables. plotErrorStruct calls testSig with `nargout = 0`, so
+  MATLAB throws them away; nothing visible depends on them.
+- **ksdensity:** reimplemented with MATLAB's defaults (normal kernel, bandwidth from median absolute deviation /
+  0.6745 × (4/3n)^(1/5), 100 points on [min − 3bw, max + 3bw]). It is used only to shape the violins, so it is
+  checked visually.
+- **Random parts** (pairedresample, pxDistance bootstrap) use numpy RNG, so the CI whiskers and EDF curves match
+  MATLAB statistically, not pixel for pixel.
+- **Axis styling:** the yyaxis overlays become `twinx`. MATLAB's EDF plotting against row index with
+  `xticklabels(xticks+eMin)` becomes plotting against value directly (the same mapping), so tick positions follow
+  matplotlib's auto-ticks.

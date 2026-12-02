@@ -161,3 +161,58 @@ def test_significance_vs_matlab(pipeline, pref):
         assert np.all((r > 0.85) & (r < 1.15)), r
     for S, M in zip(xw, np.atleast_1d(pref["errorSig_xWise"])):
         np.testing.assert_allclose(S["kruskalWallis_pval"], M.kruskalWallis_pval, rtol=1e-8, atol=1e-300)
+
+
+# ---------------- part 2: plot(predictionError) ----------------
+from sdo.plot import prediction as PP_PLOT  # noqa: E402
+
+
+def test_ideal_axis_length_hand_cases():
+    g = PP_PLOT.get_ideal_axis_length
+    assert g(49, "min") == 40 and g(451, "max") == 500   # demo L0 EDF range
+    assert g(93, "min") == 90 and g(401, "max") == 500
+    assert g(7, "max") == 7
+    assert g(5, "min") == 8  # MATLAB quirk: round(ceil(5)/1*1.5) = 8 > 5 (the /denom typo)
+
+
+def test_paired_resample_rows_shared():
+    x = np.arange(6.0)
+    d = np.column_stack([x, 100 * x])
+    s = PP_PLOT.paired_resample(d, 50, np.random.default_rng(0))
+    assert s.shape == (6, 2, 50)
+    np.testing.assert_array_equal(s[:, 1, :], 100 * s[:, 0, :])  # same rows drawn for all groups
+
+
+def test_ksdensity_matches_matlab_defaults():
+    y = np.random.default_rng(0).normal(size=500)
+    f, u, bw = PP_PLOT.ksdensity(y)
+    sig = np.median(np.abs(y - np.median(y))) / 0.6745
+    assert np.isclose(bw, sig * (4 / (3 * 500)) ** 0.2)
+    assert u.size == 100 and np.isclose(u[0], y.min() - 3 * bw)
+    assert abs(np.trapezoid(f, u) - 1) < 0.01
+
+
+def test_plot_error_struct_figure_set(pipeline):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    figs = PP_PLOT.plot_error_struct(pipeline["es"], x1=pipeline["px1"].data_x, n_shuffles=200,
+                                     rng=np.random.default_rng(0))
+    assert len(figs) == 17  # == MATLAB reference/matlab_figs_pred/pred01..17
+    assert list(figs)[0].startswith("pred01_error_v_state")
+    assert list(figs)[-1] == "pred17_BootStrapDist-DStat"
+    for f in figs.values():
+        plt.close(f)
+
+
+def test_error_v_state_bar_heights(pipeline):
+    """Stacked bar segment heights == Lx_x_state ./ histcounts(x0) (MATLAB error_v_state)."""
+    import matplotlib.pyplot as plt
+    es = pipeline["es"]
+    fig = PP_PLOT.error_v_state(es, PP_PLOT.assign_plotter_properties([e["fieldname"] for e in es]))
+    nx0 = np.bincount(es[0]["x0States"].astype(int), minlength=21)[1:21].astype(float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        want = np.nan_to_num(es[6]["L1_x_state"] / nx0)  # SDO, L1
+    bars = fig.axes[1].containers[6]
+    np.testing.assert_allclose([b.get_height() for b in bars], want)
+    plt.close(fig)
