@@ -62,6 +62,8 @@ class XtData:
     map_method: str = "log"
     max_mode: str = "xTrialxSeg"
     n_bins: int = 20
+    # set by subsample(): MATLAB's dataCellSuperClass.subsample keeps the parent's trTimeLen
+    tr_time_len_fixed: np.ndarray | None = None
 
     @property
     def discretized(self) -> bool:
@@ -89,6 +91,8 @@ class XtData:
     @property
     def tr_time_len(self) -> np.ndarray:
         """xtDataCell.import: trTimeLen(tr) = dataHolder{1,tr}(1).times(end), 0 if empty."""
+        if self.tr_time_len_fixed is not None:
+            return self.tr_time_len_fixed
         out = np.zeros(self.n_trials)
         for tr, chans in enumerate(self.trials):
             t = chans[0].times
@@ -121,6 +125,8 @@ class PpData:
     # ppDataCell shuffle properties (defaults as in ppDataCell.m)
     n_shuffles: int = 1000
     shuff_method: str = "isi"
+    # set by subsample(): MATLAB's ppDataCell.subsample keeps the parent's trTimeLen
+    tr_time_len_fixed: np.ndarray | None = None
 
     @property
     def n_trials(self) -> int:
@@ -155,6 +161,8 @@ class PpData:
     @property
     def tr_time_len(self) -> np.ndarray:
         """ppDataCell.import: trTimeLen(tr) = max spike time over all units (0 if none)."""
+        if self.tr_time_len_fixed is not None:
+            return self.tr_time_len_fixed
         out = np.zeros(self.n_trials)
         for tr, units in enumerate(self.trials):
             for unit in units:

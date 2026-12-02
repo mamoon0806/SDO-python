@@ -158,3 +158,13 @@ the same count and order as `reference/matlab_figs_pred/pred01–17`). Notes:
 - **Axis styling:** the yyaxis overlays become `twinx`. MATLAB's EDF plotting against row index with
   `xticklabels(xticks+eMin)` becomes plotting against value directly (the same mapping), so tick positions follow
   matplotlib's auto-ticks.
+
+## Class wrappers (2026-12-02)
+- `sdo.classes` uses **1-based** channel and trial numbers so that MATLAB scripts translate directly. The
+  functional API stays 0-based.
+- `getNormSdos(..., background=1)` indexes `sdoStruct(m_i)` (the loop position) instead of `sdoStruct(m)`.
+  Kept.
+- `plotMatrix('sdosJoint')` sets no colormap in MATLAB, so it uses the figure default (parula). Python uses
+  viridis.
+- Not ported: `optimize`, `getPx0Px1`, compute methods other than 'original', `backgroundSubtraction`
+  (populateSDOArray4).

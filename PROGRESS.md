@@ -125,3 +125,13 @@ Findings:
 - Tests: 5 new (axis-length quirk, paired resample, ksdensity defaults, 17-figure set, bar heights).
   **70 pass.**
 - The full `sdoAnalysis_demo.m` is now reproduced end to end.
+
+## 2026-12-02 — README and MATLAB-style class wrappers
+- `src/sdo/classes.py`: `XtDataCell`, `PpDataCell`, `SdoMultiMat`, `SdoMat`, which mirror xtDataCell / ppDataCell /
+  sdoMultiMat / sdoMat. They use 1-based channel numbers and delegate to the verified functions.
+  `PredictionError.plot()` was added.
+- `subsample` keeps the parent's trTimeLen, as MATLAB does (new `tr_time_len_fixed` on XtData/PpData).
+- `scripts/sdo_analysis_demo.py`: sdoAnalysis_demo.m line by line with the classes (27 figures).
+- `tests/test_classes.py` (4 tests): wrapper compute is bit-identical to the functional pipeline for the same
+  seed, and the prediction error through the wrapper matches the MATLAB errorStruct.
+- `README.md`.

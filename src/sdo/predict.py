@@ -395,6 +395,11 @@ class PredictionError:
     error_sig_hh: list | None = None
     error_sig_xwise: list | None = None
 
+    def plot(self, reference: str = "x1", rng=None) -> dict:
+        """predictionError.plot -> plotErrorStruct: the 17 figures, {name: figure}."""
+        from .plot.prediction import plot_prediction_error
+        return plot_prediction_error(self, reference=reference, rng=rng)
+
 
 def compute_error(pd_px1: dict, px1: PxtData, H: dict, n_states: int, rng=None,
                   test_significance: bool = True) -> PredictionError:
