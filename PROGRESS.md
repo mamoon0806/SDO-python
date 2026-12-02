@@ -106,3 +106,12 @@ Findings:
 - `scripts/export_matlab_prediction.m` written; waiting for the user's MATLAB run → `reference/demo_pred_ref.mat`.
 - `tests/test_m7_predict.py`: 7 unit tests pass; 7 golden tests skip until the reference exists.
 - Next (part 2): plotErrorStruct and its 7 plotters, after checking the numbers against MATLAB.
+
+## 2026-12-02 — Milestone 7, part 1 verified against MATLAB
+- User ran `scripts/export_matlab_prediction.m`: `reference/demo_pred_ref.mat` + 16 figures in
+  `reference/matlab_figs_pred/`. MATLAB's inline steps equal `smm.getPredictionError` (flag = 1).
+- All 7 golden tests pass: px0/px1 import, at0/at1, the 7 transition matrices, predicted px1, the full error
+  struct (≤1e-10), Kruskal–Wallis mean ranks (exact), multcompare tables, HxH decisions, bootstrap (statistical).
+- One ULP-level difference: KLD tie counts (see PORTING_NOTES) → KLD multcompare/KW p within 1e-6 relative.
+- Full suite: 65 passed. Repo pushed to github.com/mamoon0806/SDO-python.
+- Next (part 2): port the plot(predictionError) figure set (16 figures).

@@ -146,8 +146,12 @@ def test_significance_vs_matlab(pipeline, pref):
     ml_pop = np.atleast_1d(pref["errorSig_HH"])
     for S, M in zip(pop, ml_pop):
         assert S["errorMetric"] == M.errorMetric
-        np.testing.assert_allclose(S["kruskalWallis_pval"], M.kruskalWallis_pval, rtol=1e-8, atol=1e-300)
-        np.testing.assert_allclose(S["multicompare_tbl"], M.multicompare_tbl, rtol=1e-8, atol=1e-12)
+        # Tie counts (sumt) depend on last-bit equality of the metric values: KLD agrees with
+        # MATLAB to ~1e-14 but ties differently (PORTING_NOTES), shifting the KW variance by ~1e-7.
+        tol = 1e-6 if S["errorMetric"] == "KLD" else 1e-8
+        np.testing.assert_array_equal(S["kruskalWallis_stats"]["meanranks"], M.kw_meanranks)
+        np.testing.assert_allclose(S["kruskalWallis_pval"], M.kruskalWallis_pval, rtol=tol, atol=1e-300)
+        np.testing.assert_allclose(S["multicompare_tbl"], M.multicompare_tbl, rtol=tol, atol=1e-12)
         np.testing.assert_array_equal(S["HxH_multicomp"], np.asarray(M.HxH_multicomp, dtype=bool))
         # bootstrap: random -> statistical
         np.testing.assert_allclose(S["bootstrap_mean"], M.bootstrap_mean,

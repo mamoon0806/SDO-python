@@ -129,3 +129,11 @@ Both are deliberate deviations from MATLAB. Defaults remain faithful; enable exp
   against the MATLAB export.
 - **Random:** `bootstrp` → numpy rng; compared statistically.
 - **Not ported:** `pxtDataCell.backgroundPx` (histcounts with automatic bin edges; not used downstream).
+
+### Kruskal–Wallis tie count for KLD (verified 2026-12-02, no code change)
+`kruskalwallis` corrects for ties using `sumt = Σ(t³ − t)` over groups of *exactly equal* values. Python's
+KLD values agree with MATLAB to ≤ 7e-15, but ~37% of them differ in the last bit, so the two programs find
+different exact ties (sumt 33264 vs MATLAB 32082). Mean ranks are still identical. The effect is a ~1e-7
+relative change in the KW variance, which shows up in the KW p-value and the multcompare CIs/p-values for the
+KLD metric only. No significance decision changes. Rounding before tie detection does not reproduce MATLAB's
+grouping either, so the faithful implementation is kept and the golden test uses rtol 1e-6 for KLD.
