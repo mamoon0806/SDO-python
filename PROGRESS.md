@@ -135,3 +135,9 @@ Findings:
 - `tests/test_classes.py` (4 tests): wrapper compute is bit-identical to the functional pipeline for the same
   seed, and the prediction error through the wrapper matches the MATLAB errorStruct.
 - `README.md`.
+
+## 2026-12-05: SDO explainer document
+- `docs/SDO_EXPLAINED.md`: a step-by-step walkthrough for first-time readers. It covers the data flow,
+  the maths, and why the analysis conditions on x0 (joint vs. conditional, background, shuffles,
+  reparameterisation), plus statistics and H1–H7, using numbers from the demo pair.
+- `scripts/make_doc_figures.py` regenerates the 6 figures in `docs/img/` (demo pair only, about 8 s).

@@ -9,6 +9,9 @@ This is a **faithful port**. It reproduces what the MATLAB code does, including 
 against outputs exported from MATLAB. The demo (`sdoAnalysis_demo.m`) runs from start to finish in Python and
 gives the same SDOs, statistics and figures.
 
+**New to SDOs?** [`docs/SDO_EXPLAINED.md`](docs/SDO_EXPLAINED.md) walks through the pipeline step by step:
+what happens to the data, the maths behind each step, and why the analysis conditions on the pre-spike state.
+
 ## Install
 
 Requires Python ≥ 3.10 and [uv](https://docs.astral.sh/uv/).
@@ -146,7 +149,8 @@ Two **opt-in corrected modes** are available. Both are off by default.
 
 ```
 src/sdo/            the package (functional API + classes.py wrappers)
-scripts/            demos, MATLAB export scripts (*.m), per-milestone runners
+scripts/            demos, MATLAB export scripts (*.m), per-milestone runners, doc figures
+docs/               SDO_EXPLAINED.md (step-by-step explainer) + its figures
 tests/              unit tests + golden comparisons against MATLAB exports
 reference/          MATLAB reference figures (.mat exports are git-ignored)
 PORTING_NOTES.md    every deviation, quirk and decision
