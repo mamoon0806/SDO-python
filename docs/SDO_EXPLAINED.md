@@ -123,15 +123,19 @@ Take two random quantities: $`X_0`$, the state *before*, and $`X_1`$, the state 
   $`(i, j)`$ means "from $`j`$ to $`i`$".
 - A **marginal** is what you get by adding up the joint over the variable you don't care about. Adding
   down a column gives the probability of the starting state:
-  ```math
-  P(X_0 = j) = \sum_i P(X_0 = j,\ X_1 = i) \quad\text{(column sums)}
-  ```
+
+```math
+P(X_0 = j) = \sum_i P(X_0 = j,\ X_1 = i) \quad\text{(column sums)}
+```
+
 - A **conditional** answers "*given* that we started in $`j`$, where do we end up?":
-  ```math
-  P(X_1 = i \mid X_0 = j) = \frac{P(X_0 = j,\ X_1 = i)}{P(X_0 = j)}
-  ```
-  In matrix terms: **divide each column of the joint table by its column sum.** Each column of the
-  result adds up to 1, because it is a distribution over end states for that one start state.
+
+```math
+P(X_1 = i \mid X_0 = j) = \frac{P(X_0 = j,\ X_1 = i)}{P(X_0 = j)}
+```
+
+In matrix terms: **divide each column of the joint table by its column sum.** Each column of the
+result adds up to 1, because it is a distribution over end states for that one start state.
 
 The joint and the conditional answer different questions:
 
@@ -273,10 +277,12 @@ Two small bookkeeping details matter later:
    (`maxMode = 'xTrialxSeg'`), so one set of edges serves the whole recording and states mean the same
    thing in every trial.
 2. Space 21 edges **logarithmically** between them (`mapMethod = 'log'`):
-   ```math
-   e_k = \exp\!\Big(\log x_{\min} + \tfrac{k}{20}\big(\log x_{\max} - \log x_{\min}\big)\Big), \quad k = 0 \dots 20
-   ```
-   (The minimum is floored at $`10^{-6}`$ so that the log is defined.)
+
+```math
+e_k = \exp\!\Big(\log x_{\min} + \tfrac{k}{20}\big(\log x_{\max} - \log x_{\min}\big)\Big), \quad k = 0 \dots 20
+```
+
+(The minimum is floored at $`10^{-6}`$ so that the log is defined.)
 3. Replace the outermost edges with $`-\infty`$ and $`+\infty`$ (`allowClipping`), so every possible
    value falls into some state.
 4. Assign each sample the bin it falls in: bin $`k`$ is $`[e_{k-1}, e_k)`$, and the last bin also includes
@@ -401,11 +407,14 @@ to how uncertain its before and after states are.
 
 **Checks you can do.**
 - Every outer product of two distributions sums to 1, so **$`M`$ sums to 1** (1.000000 for the demo).
-- The **column sums** of $`M`$ are the average px0:
-  ```math
-  \sum_i M_{ij} = \frac{1}{N}\sum_k px_0^{(k)}[j] \underbrace{\textstyle\sum_i px_1^{(k)}[i]}_{=1} = P(X_0 = j \mid \text{spike})
-  ```
-  So the joint SDO already contains the **distribution of states at which the neuron fires**.
+- The **column sums** of $`M`$ are the average px0. Each $`px_1^{(k)}`$ sums to 1, so the inner sum
+  in brackets drops out:
+
+```math
+\sum_i M_{ij} = \frac{1}{N}\sum_k px_0^{(k)}[j] \left(\sum_i px_1^{(k)}[i]\right) = \frac{1}{N}\sum_k px_0^{(k)}[j] = P(X_0 = j \mid \text{spike})
+```
+
+So the joint SDO already contains the **distribution of states at which the neuron fires**.
 
 ![sdo anatomy](img/03_sdo_anatomy.png)
 
@@ -640,7 +649,7 @@ places**. That is blind spot 2 again, in a new form.
 **The fix.** Keep each matrix's own **dynamics** $`T - I`$, but give it the **unit's** weights:
 
 ```math
-\text{reparam}(L, M;\ p_0^{\text{unit}}) = \underbrace{\mathrm{normsdo}(L, M)}_{T - I}\ \mathrm{diag}\!\big(p_0^{\text{unit}}\big)
+\text{reparam}(L, M;\ p_0^{\text{unit}}) = \mathrm{normsdo}(L, M)\ \mathrm{diag}\big(p_0^{\text{unit}}\big) = (T - I)\ \mathrm{diag}\big(p_0^{\text{unit}}\big)
 ```
 
 This answers: **"if the background (or a shuffle) had started from the same states as the real spikes,
