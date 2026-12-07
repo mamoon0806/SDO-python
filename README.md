@@ -5,10 +5,6 @@ A Python port of the MATLAB **[SDO Analysis Toolkit](https://github.com/GiszterL
 describe how a spike from a neuron (a point process) changes the distribution of states of a continuous signal
 such as an EMG envelope. It also includes the toolkit's statistics, figures and H1–H7 prediction-error analysis.
 
-This is a **faithful port**. It reproduces what the MATLAB code does, including its quirks, and was checked
-against outputs exported from MATLAB. The demo (`sdoAnalysis_demo.m`) runs from start to finish in Python and
-gives the same SDOs, statistics and figures.
-
 **New to SDOs?** [`docs/SDO_EXPLAINED.md`](docs/SDO_EXPLAINED.md) walks through the pipeline step by step:
 what happens to the data, the maths behind each step, and why the analysis conditions on the pre-spike state.
 
@@ -113,49 +109,39 @@ The output `SdoChannel` (one per xt channel) mirrors MATLAB's `sdo` struct:
 - `stirpd[u]`;
 - `stats[u]`.
 
-## Fidelity and verification
+## Script options
 
-- **Matched exactly against MATLAB:** the deterministic parts (state levels, state signal, px, observed SDOs,
-  STIRPD, full-sample background, statistics on MATLAB's own shuffles, and every H1–H7 prediction intermediate).
-  Tolerances are 1e-10 or tighter.
-- **Matched statistically:** the random parts (ISI shuffles, background subsample, bootstraps) use numpy's RNG,
-  so they agree in distribution rather than bit for bit.
-- **Figures:** checked visually against the MATLAB figures in `reference/matlab_figs*/`.
-- **Tests:** `uv run pytest`. The golden tests skip when the MATLAB exports (`reference/*.mat`, not committed)
-  are missing. Regenerate those with `scripts/export_matlab_reference.m` and `scripts/export_matlab_prediction.m`
-  in MATLAB.
+`scripts/run_demo.py`:
 
-MATLAB quirks are reproduced, not fixed. The notable ones are listed below; everything is documented in
-[`PORTING_NOTES.md`](PORTING_NOTES.md).
-- **Shuffle grouping:** the shuffled SDOs group spikes across shuffles, which makes the shuffle std about 2.7×
-  wider.
-- **Per-state test:** the state-wise up/down test can never be significant.
-- **Prediction distributions:** they are computed without smoothing.
+| Option | Default | Meaning |
+|---|---|---|
+| `--xt N`, `--pp N` | `6`, `4` | xt channel and unit (1-based) to plot |
+| `--seed N` | `0` | seed for the shuffles, background subsample and bootstraps |
+| `--lean` | off | drop raw shuffle stacks after the statistics (saves ~1 GB) |
+| `--out DIR` | `plots/demo` | where figures are written |
+| `--save PATH` | — | pickle the computed SDO list |
+| `--fix-shuffle-grouping` | off | group each shuffled spike train into its own shuffle page |
+| `--fix-state-wise` | off | test each pre-spike state against its own threshold in the up/down test |
 
-Two **opt-in corrected modes** are available. Both are off by default.
-- `fix_shuffle_grouping=True` / `--fix-shuffle-grouping` corrects the shuffle grouping.
-- `fix_state_wise=True` / `--fix-state-wise` corrects the per-state test.
+`scripts/sdo_analysis_demo.py` takes `--out DIR` (default `plots/demo_classes`) and `--seed N`.
 
-### Not ported
+The two `--fix-*` options are also keyword arguments: `fix_shuffle_grouping=True` on `SdoMultiMat.compute` /
+`populate_sdo_array3`, and `fix_state_wise=True` on `SdoMultiMat.compute` / `test_stat_sig`. See
+[`PORTING_NOTES.md`](PORTING_NOTES.md) for what they change.
 
-- The `asymmetric`/`optimized` SDO methods and `sdoMultiMat.optimize`.
-- `condenseShuffles`.
-- The CIF shuffle method.
-- The interactive apps (`sdoParameterExplorer`).
-- The block-commented (`%{ … %}`) final section of `sdoAnalysis_demo.m` (`sdo.makeTransitionMatrices …`).
-  MATLAB does not run it either.
+## Running the tests
 
-## Repository layout
-
+```bash
+uv run pytest
 ```
-src/sdo/            the package (functional API + classes.py wrappers)
-scripts/            demos, MATLAB export scripts (*.m), per-milestone runners, doc figures
-docs/               SDO_EXPLAINED.md (step-by-step explainer) + its figures
-tests/              unit tests + golden comparisons against MATLAB exports
-reference/          MATLAB reference figures (.mat exports are git-ignored)
-PORTING_NOTES.md    every deviation, quirk and decision
-PROGRESS.md         dated development log
-```
+
+Tests that compare against MATLAB exports (`reference/*.mat`, not included in the repo) are skipped when those
+files are missing.
+
+## Not available
+
+The `asymmetric`/`optimized` SDO methods, `sdoMultiMat.optimize`, `condenseShuffles`, the CIF shuffle method and
+the interactive apps (`sdoParameterExplorer`).
 
 ## Credits and license
 
