@@ -86,7 +86,7 @@ The SDO makes exactly this comparison for spikes:
 > For each possible **starting state** $`x_0`$ of the signal just before a spike, estimate the
 > probability distribution of the **state just after**, $`x_1`$:
 > ```math
-> P(x_1 \mid x_0,\ \text{spike})
+> P(x_1 \mid x_0,\, \text{spike})
 > ```
 > Then compare it with the same quantity when there is **no spike** (the *background*) and when
 > the spikes are moved to **random times** (the *shuffles*), *holding the starting state fixed*.
@@ -117,7 +117,7 @@ example one per spike) is a matrix with one column each.
 
 Take two random quantities: $`X_0`$, the state *before*, and $`X_1`$, the state *after*.
 
-- The **joint distribution** $`P(X_0 = j,\ X_1 = i)`$ gives the probability of *both*: starting in $`j`$
+- The **joint distribution** $`P(X_0 = j,\, X_1 = i)`$ gives the probability of *both*: starting in $`j`$
   *and* ending in $`i`$. With $`N`$ states it is an $`N \times N`$ table. **Convention used everywhere in
   the toolkit: rows are the "after" state $`i`$ and columns are the "before" state $`j`$.** So entry
   $`(i, j)`$ means "from $`j`$ to $`i`$".
@@ -125,13 +125,13 @@ Take two random quantities: $`X_0`$, the state *before*, and $`X_1`$, the state 
   down a column gives the probability of the starting state:
 
 ```math
-P(X_0 = j) = \sum_i P(X_0 = j,\ X_1 = i) \quad\text{(column sums)}
+P(X_0 = j) = \sum_i P(X_0 = j,\, X_1 = i) \quad\text{(column sums)}
 ```
 
 - A **conditional** answers "*given* that we started in $`j`$, where do we end up?":
 
 ```math
-P(X_1 = i \mid X_0 = j) = \frac{P(X_0 = j,\ X_1 = i)}{P(X_0 = j)}
+P(X_1 = i \mid X_0 = j) = \frac{P(X_0 = j,\, X_1 = i)}{P(X_0 = j)}
 ```
 
 In matrix terms: **divide each column of the joint table by its column sum.** Each column of the
@@ -397,7 +397,7 @@ $`(i, j)`$ of the **outer product** $`px_1\,px_0^{\mathsf T}`$. Panel (d) of the
 "vote" for one spike. Averaging over all spikes gives
 
 ```math
-M_{ij} = P(X_0 = j,\ X_1 = i \mid \text{spike})
+M_{ij} = P(X_0 = j,\, X_1 = i \mid \text{spike})
 ```
 
 the **joint distribution** of (state before, state after) around a randomly chosen spike. It is the
@@ -649,7 +649,7 @@ places**. That is blind spot 2 again, in a new form.
 **The fix.** Keep each matrix's own **dynamics** $`T - I`$, but give it the **unit's** weights:
 
 ```math
-\text{reparam}(L, M;\ p_0^{\text{unit}}) = \mathrm{normsdo}(L, M)\ \mathrm{diag}\big(p_0^{\text{unit}}\big) = (T - I)\ \mathrm{diag}\big(p_0^{\text{unit}}\big)
+\text{reparam}(L, M;\, p_0^{\text{unit}}) = \mathrm{normsdo}(L, M)\, \mathrm{diag}\big(p_0^{\text{unit}}\big) = (T - I)\, \mathrm{diag}\big(p_0^{\text{unit}}\big)
 ```
 
 This answers: **"if the background (or a shuffle) had started from the same states as the real spikes,
