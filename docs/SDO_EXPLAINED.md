@@ -45,7 +45,7 @@ and spiking unit 4 (**channel17_unit3**), 3 trials of about 60 s each at 2 kHz. 
 
 We record two things at the same time:
 
-1. a **continuous signal** $x(t)$, here the smoothed amplitude (envelope) of a muscle's EMG, and
+1. a **continuous signal** $`x(t)`$, here the smoothed amplitude (envelope) of a muscle's EMG, and
 2. a **spike train**: the times at which one neuron fired.
 
 The question is: **when this neuron fires, what happens to the muscle signal next?**
@@ -83,13 +83,15 @@ do better in the second half than the ones that didn't?**
 
 The SDO makes exactly this comparison for spikes:
 
-> For each possible **starting state** $x_0$ of the signal just before a spike, estimate the
-> probability distribution of the **state just after**, $x_1$:
-> $$P(x_1 \mid x_0,\ \text{spike}).$$
+> For each possible **starting state** $`x_0`$ of the signal just before a spike, estimate the
+> probability distribution of the **state just after**, $`x_1`$:
+> ```math
+> P(x_1 \mid x_0,\ \text{spike})
+> ```
 > Then compare it with the same quantity when there is **no spike** (the *background*) and when
 > the spikes are moved to **random times** (the *shuffles*), *holding the starting state fixed*.
 
-"Holding the starting state fixed" is what **conditioning on $x_0$** means. It deals with blind spot 1
+"Holding the starting state fixed" is what **conditioning on $`x_0`$** means. It deals with blind spot 1
 (we get one answer per starting state) and blind spot 2 (we never compare a high-start spike
 with a low-start non-spike). The background and shuffle comparisons deal with blind spot 3.
 
@@ -101,68 +103,78 @@ The rest of this document shows how each of those quantities is computed from ra
 
 ### 1.1 A distribution is a vector
 
-Cut the range of the signal into $N$ bins (**states**), numbered $1 \dots N$ ($N = 20$ here). A
-**probability distribution over states** is a list of $N$ non-negative numbers that add up to 1:
+Cut the range of the signal into $`N`$ bins (**states**), numbered $`1 \dots N`$ ($`N = 20`$ here). A
+**probability distribution over states** is a list of $`N`$ non-negative numbers that add up to 1:
 
-$$p = \begin{pmatrix} p_1 \\ p_2 \\ \vdots \\ p_N \end{pmatrix}, \qquad p_i = P(\text{state} = i), \qquad \sum_i p_i = 1.$$
+```math
+p = \begin{pmatrix} p_1 \\ p_2 \\ \vdots \\ p_N \end{pmatrix}, \qquad p_i = P(\text{state} = i), \qquad \sum_i p_i = 1
+```
 
 Throughout the toolkit, distributions are **column vectors**. A collection of distributions (for
 example one per spike) is a matrix with one column each.
 
 ### 1.2 Joint, marginal and conditional
 
-Take two random quantities: $X_0$, the state *before*, and $X_1$, the state *after*.
+Take two random quantities: $`X_0`$, the state *before*, and $`X_1`$, the state *after*.
 
-- The **joint distribution** $P(X_0 = j,\ X_1 = i)$ gives the probability of *both*: starting in $j$
-  *and* ending in $i$. With $N$ states it is an $N \times N$ table. **Convention used everywhere in
-  the toolkit: rows are the "after" state $i$ and columns are the "before" state $j$.** So entry
-  $(i, j)$ means "from $j$ to $i$".
+- The **joint distribution** $`P(X_0 = j,\ X_1 = i)`$ gives the probability of *both*: starting in $`j`$
+  *and* ending in $`i`$. With $`N`$ states it is an $`N \times N`$ table. **Convention used everywhere in
+  the toolkit: rows are the "after" state $`i`$ and columns are the "before" state $`j`$.** So entry
+  $`(i, j)`$ means "from $`j`$ to $`i`$".
 - A **marginal** is what you get by adding up the joint over the variable you don't care about. Adding
   down a column gives the probability of the starting state:
-  $$P(X_0 = j) = \sum_i P(X_0 = j,\ X_1 = i) \quad\text{(column sums)}.$$
-- A **conditional** answers "*given* that we started in $j$, where do we end up?":
-  $$P(X_1 = i \mid X_0 = j) = \frac{P(X_0 = j,\ X_1 = i)}{P(X_0 = j)}.$$
+  ```math
+  P(X_0 = j) = \sum_i P(X_0 = j,\ X_1 = i) \quad\text{(column sums)}
+  ```
+- A **conditional** answers "*given* that we started in $`j`$, where do we end up?":
+  ```math
+  P(X_1 = i \mid X_0 = j) = \frac{P(X_0 = j,\ X_1 = i)}{P(X_0 = j)}
+  ```
   In matrix terms: **divide each column of the joint table by its column sum.** Each column of the
   result adds up to 1, because it is a distribution over end states for that one start state.
 
 The joint and the conditional answer different questions:
 
-| | Joint $P(x_0, x_1)$ | Conditional $P(x_1 \mid x_0)$ |
+| | Joint $`P(x_0, x_1)`$ | Conditional $`P(x_1 \mid x_0)`$ |
 |---|---|---|
-| Question | "How often do we see the move $j \to i$?" | "If we start at $j$, how likely is $i$?" |
-| Depends on how often we start at $j$? | **Yes** | **No** |
-| Columns sum to | $P(x_0 = j)$ | 1 |
+| Question | "How often do we see the move $`j \to i`$?" | "If we start at $`j`$, how likely is $`i`$?" |
+| Depends on how often we start at $`j`$? | **Yes** | **No** |
+| Columns sum to | $`P(x_0 = j)`$ | 1 |
 
 The second row is what matters for Blind spot 2. The joint mixes together *how the signal moves*
 and *how often each starting point was visited*. The conditional removes the second part.
 
 ### 1.3 A transition matrix moves a distribution forward
 
-Put the conditional probabilities into a matrix $T$ with $T_{ij} = P(X_1 = i \mid X_0 = j)$. Each
-column of $T$ adds up to 1. If you know the distribution $p^{(0)}$ of the starting state, the
+Put the conditional probabilities into a matrix $`T`$ with $`T_{ij} = P(X_1 = i \mid X_0 = j)`$. Each
+column of $`T`$ adds up to 1. If you know the distribution $`p^{(0)}`$ of the starting state, the
 distribution of the end state is
 
-$$p^{(1)}_i = \sum_j P(X_1 = i \mid X_0 = j)\, P(X_0 = j) \qquad\Longleftrightarrow\qquad p^{(1)} = T\, p^{(0)}.$$
+```math
+p^{(1)}_i = \sum_j P(X_1 = i \mid X_0 = j)\, P(X_0 = j) \qquad\Longleftrightarrow\qquad p^{(1)} = T\, p^{(0)}
+```
 
-This is the **law of total probability**: to end up in $i$, you must have started somewhere, so you add
-up over every starting point $j$. A matrix used this way is called a **Markov** or **transition
+This is the **law of total probability**: to end up in $`i`$, you must have started somewhere, so you add
+up over every starting point $`j`$. A matrix used this way is called a **Markov** or **transition
 operator**. An SDO is a transition operator estimated around spikes; the name *stochastic dynamic
 operator* means a linear operator that describes how a probability distribution changes over a short
 time.
 
 ### 1.4 The "change" operator
 
-Often we care about the **change** $p^{(1)} - p^{(0)}$ rather than the end distribution itself.
-Because $p^{(0)} = I\, p^{(0)}$ ($I$ is the identity matrix),
+Often we care about the **change** $`p^{(1)} - p^{(0)}`$ rather than the end distribution itself.
+Because $`p^{(0)} = I\, p^{(0)}`$ ($`I`$ is the identity matrix),
 
-$$p^{(1)} - p^{(0)} = (T - I)\, p^{(0)}.$$
+```math
+p^{(1)} - p^{(0)} = (T - I)\, p^{(0)}
+```
 
-The matrix $L = T - I$ is the **differential** form. Its properties follow directly:
+The matrix $`L = T - I`$ is the **differential** form. Its properties follow directly:
 
 - **Every column sums to 0.** Probability is only moved around, never created or destroyed.
-- **The diagonal is $\le 0$.** $L_{jj} = P(\text{stay at } j) - 1 = -P(\text{leave } j)$.
-- **Off-diagonal entries are $\ge 0$.** $L_{ij}$ is the probability of moving from $j$ to $i$.
-- **Entries below the diagonal** ($i > j$) are moves **up**, to higher states. Entries **above** the
+- **The diagonal is $`\le 0`$.** $`L_{jj} = P(\text{stay at } j) - 1 = -P(\text{leave } j)`$.
+- **Off-diagonal entries are $`\ge 0`$.** $`L_{ij}`$ is the probability of moving from $`j`$ to $`i`$.
+- **Entries below the diagonal** ($`i > j`$) are moves **up**, to higher states. Entries **above** the
   diagonal are moves **down**.
 
 ### 1.5 A three-state example
@@ -176,15 +188,17 @@ Suppose the signal has states Low, Mid, High, and around spikes we counted these
 | **end High** | 2 | 16 | 9 |
 | column total | 10 | 20 | 10 |
 
-There are 40 spikes. Dividing by 40 gives the **joint**. Its column sums $(0.25, 0.5, 0.25)$ are
-$P(x_0)$: half of the spikes happened when the signal was Mid.
+There are 40 spikes. Dividing by 40 gives the **joint**. Its column sums $`(0.25, 0.5, 0.25)`$ are
+$`P(x_0)`$: half of the spikes happened when the signal was Mid.
 
-Dividing each column by its *own* total gives the **conditional** $T$:
+Dividing each column by its *own* total gives the **conditional** $`T`$:
 
-$$T = \begin{pmatrix} 0.2 & 0.05 & 0 \\ 0.6 & 0.15 & 0.1 \\ 0.2 & 0.8 & 0.9 \end{pmatrix}, \qquad
-L = T - I = \begin{pmatrix} -0.8 & 0.05 & 0 \\ 0.6 & -0.85 & 0.1 \\ 0.2 & 0.8 & -0.1 \end{pmatrix}.$$
+```math
+T = \begin{pmatrix} 0.2 & 0.05 & 0 \\ 0.6 & 0.15 & 0.1 \\ 0.2 & 0.8 & 0.9 \end{pmatrix}, \qquad
+L = T - I = \begin{pmatrix} -0.8 & 0.05 & 0 \\ 0.6 & -0.85 & 0.1 \\ 0.2 & 0.8 & -0.1 \end{pmatrix}
+```
 
-Reading $L$ column by column:
+Reading $`L`$ column by column:
 - From **Low**, 80% of the probability leaves: 60% goes to Mid and 20% to High.
 - From **Mid**, 85% leaves, mostly up to High.
 - From **High**, only 10% leaves.
@@ -237,7 +251,7 @@ For the demo pair, VE has 120 036 / 120 032 / 120 032 samples in the three trial
 each), and unit 4 fired **308 + 97 + 39 = 444** spikes.
 
 Two small bookkeeping details matter later:
-- Spike times are turned into sample numbers with $\text{round}(f_s \cdot t)$, using the **EMG**
+- Spike times are turned into sample numbers with $`\text{round}(f_s \cdot t)`$, using the **EMG**
   sampling rate (2 kHz), not the spike recording rate (30 kHz).
 - `ppDataCell.trTimeLen(tr)` (the "trial length" used in Step 6) is the time of the **last spike of
   any unit** in that trial, not the length of the EMG signal.
@@ -250,8 +264,8 @@ Two small bookkeeping details matter later:
 |---|---|
 | **Code** | `xtdc.discretize()`, which calls `get_xt_signal_levels` and `matlab_discretize` (`sdo/state.py`) |
 | **MATLAB** | `xtDataCell.discretize`, `pxTools.getXtSignalLevels`, `discretize` |
-| **In** | the envelope $x(t)$ of each channel |
-| **Out** | `signal_levels`: 21 bin edges; `state_signal`: an integer state $1 \dots 20$ for every sample |
+| **In** | the envelope $`x(t)`$ of each channel |
+| **Out** | `signal_levels`: 21 bin edges; `state_signal`: an integer state $`1 \dots 20`$ for every sample |
 
 **What happens.**
 
@@ -259,11 +273,13 @@ Two small bookkeeping details matter later:
    (`maxMode = 'xTrialxSeg'`), so one set of edges serves the whole recording and states mean the same
    thing in every trial.
 2. Space 21 edges **logarithmically** between them (`mapMethod = 'log'`):
-   $$e_k = \exp\!\Big(\log x_{\min} + \tfrac{k}{20}\big(\log x_{\max} - \log x_{\min}\big)\Big), \quad k = 0 \dots 20.$$
-   (The minimum is floored at $10^{-6}$ so that the log is defined.)
-3. Replace the outermost edges with $-\infty$ and $+\infty$ (`allowClipping`), so every possible
+   ```math
+   e_k = \exp\!\Big(\log x_{\min} + \tfrac{k}{20}\big(\log x_{\max} - \log x_{\min}\big)\Big), \quad k = 0 \dots 20
+   ```
+   (The minimum is floored at $`10^{-6}`$ so that the log is defined.)
+3. Replace the outermost edges with $`-\infty`$ and $`+\infty`$ (`allowClipping`), so every possible
    value falls into some state.
-4. Assign each sample the bin it falls in: bin $k$ is $[e_{k-1}, e_k)$, and the last bin also includes
+4. Assign each sample the bin it falls in: bin $`k`$ is $`[e_{k-1}, e_k)`$, and the last bin also includes
    its right edge.
 
 For VE the interior edges run from 1.33 to 86.1, and each edge is about **1.26× the previous one**.
@@ -285,7 +301,7 @@ change from 40 to 80, and the signal spends most of its time at low amplitudes. 
 quiet range as much resolution as the loud range. With linear bins, most of the data would fall into
 the bottom two or three states.
 
-**Why clip to ±∞?** With $-\infty$ and $+\infty$ as the outer edges, the analysis never has to throw
+**Why clip to ±∞?** With $`-\infty`$ and $`+\infty`$ as the outer edges, the analysis never has to throw
 away a sample for being out of range, which would quietly bias the distributions.
 
 ---
@@ -297,19 +313,19 @@ away a sample for being out of range, which would quietly bias the distributions
 | **Code** | `get_trialwise_pxt_pair`, `get_pxt_from_xt`, `get_pxt_core`, `ffxt`, `normpdfcol2unity` (`sdo/px.py`) |
 | **MATLAB** | `pxTools.getTrialwisePxt`, `getPxtFromXt`, `get_pxt_core`, `ffxt`, `normpdfcol2unity` |
 | **In** | the state signal of one channel, and the spike sample numbers of one unit |
-| **Out** | `px0`, `px1`: two $20 \times n_\text{spikes}$ matrices per trial. Column $k$ is the state distribution just *before* and just *after* spike $k$ |
+| **Out** | `px0`, `px1`: two $`20 \times n_{\text{spikes}}`$ matrices per trial. Column $`k`$ is the state distribution just *before* and just *after* spike $`k`$ |
 
-**What happens, for one spike at sample $s$:**
+**What happens, for one spike at sample $`s`$:**
 
 1. **Windows.** Take 20 samples (10 ms at 2 kHz) before and 20 after. The demo uses a shift of one
    sample (`nShift = 1`), so the windows are
-   - before: samples $s-18 \dots s+1$, which gives **px0**;
-   - after: samples $s+2 \dots s+21$, which gives **px1**.
+   - before: samples $`s-18 \dots s+1`$, which gives **px0**;
+   - after: samples $`s+2 \dots s+21`$, which gives **px1**.
 
    Indices that fall off either end of the trial are clamped to the first or last sample.
 2. **Count.** Make a histogram of the 20 states in each window and divide by 20. This gives a
    distribution over the 20 states.
-3. **Smooth across states.** Convolve each column with the Gaussian kernel $(0.274, 0.452, 0.274)$
+3. **Smooth across states.** Convolve each column with the Gaussian kernel $`(0.274, 0.452, 0.274)`$
    *along the state axis*. The convolution is run forward and then backward (`filtfilt`), so the
    result is not shifted, and its effective width is about ±2 states.
 4. **Renormalise** every column so it adds up to 1 again.
@@ -320,7 +336,7 @@ away a sample for being out of range, which would quietly bias the distributions
 the 10 ms before the spike and stays at 18–19 for the 10 ms after it. (b) The 20 "before" samples
 are spread over states 13–19 (bars). After smoothing (black line) the distribution is a little wider.
 (c) The "after" samples are 85% state 19 and 15% state 18. (d) The outer product
-$px_1\,px_0^{\mathsf T}$, which is this spike's contribution to the SDO (Step 4).*
+$`px_1\,px_0^{\mathsf T}`$, which is this spike's contribution to the SDO (Step 4).*
 
 **Why a window and a distribution, not one sample before and one after?**
 - A single sample is noisy. Even after enveloping, the EMG wiggles from one sample to the next.
@@ -349,13 +365,15 @@ has already happened.
 | **Code** | `sdo3` and `observed_sdo_pair` (`sdo/compute.py`) |
 | **MATLAB** | `SAT.compute.sdo3`, `SAT.compute.populateSDOArray3` |
 | **In** | px0, px1 for every spike of the unit, in every trial |
-| **Out** | `sdos_joint[u]` ($M$, 20 × 20) |
+| **Out** | `sdos_joint[u]` ($`M`$, 20 × 20) |
 
 **What happens.**
 
-$$M = \frac{1}{N_\text{spikes}} \sum_{k=1}^{N_\text{spikes}} px_1^{(k)} \big(px_0^{(k)}\big)^{\mathsf T}
+```math
+M = \frac{1}{N_{\text{spikes}}} \sum_{k=1}^{N_{\text{spikes}}} px_1^{(k)} \big(px_0^{(k)}\big)^{\mathsf T}
 \qquad\Longleftrightarrow\qquad
-M_{ij} = \frac{1}{N_\text{spikes}} \sum_k px_1^{(k)}[i]\; px_0^{(k)}[j].$$
+M_{ij} = \frac{1}{N_{\text{spikes}}} \sum_k px_1^{(k)}[i]\; px_0^{(k)}[j]
+```
 
 `sdo3` computes the sum as one matrix product, `px1 @ px0.T`, per trial. `populateSDOArray3` adds up the
 trials and divides by the total number of spikes (444).
@@ -363,16 +381,18 @@ trials and divides by the total number of spikes (444).
 **Where the formula comes from.** Here is a recipe that turns one spike into a single
 (before, after) pair:
 
-1. pick one sample at random from the "before" window: it is in state $j$ with probability
-   $px_0[j]$;
-2. independently, pick one sample at random from the "after" window: it is in state $i$ with
-   probability $px_1[i]$.
+1. pick one sample at random from the "before" window: it is in state $`j`$ with probability
+   $`px_0[j]`$;
+2. independently, pick one sample at random from the "after" window: it is in state $`i`$ with
+   probability $`px_1[i]`$.
 
-The probability that this recipe gives the pair $(j \to i)$ is $px_1[i] \cdot px_0[j]$, which is entry
-$(i, j)$ of the **outer product** $px_1\,px_0^{\mathsf T}$. Panel (d) of the previous figure is this
+The probability that this recipe gives the pair $`(j \to i)`$ is $`px_1[i] \cdot px_0[j]`$, which is entry
+$`(i, j)`$ of the **outer product** $`px_1\,px_0^{\mathsf T}`$. Panel (d) of the previous figure is this
 "vote" for one spike. Averaging over all spikes gives
 
-$$M_{ij} = P(X_0 = j,\ X_1 = i \mid \text{spike}),$$
+```math
+M_{ij} = P(X_0 = j,\ X_1 = i \mid \text{spike})
+```
 
 the **joint distribution** of (state before, state after) around a randomly chosen spike. It is the
 "soft" version of the 3-state counting table in [§1.5](#15-a-three-state-example): instead of each spike
@@ -380,14 +400,16 @@ adding 1 to a single cell, each spike spreads one unit of probability over the c
 to how uncertain its before and after states are.
 
 **Checks you can do.**
-- Every outer product of two distributions sums to 1, so **$M$ sums to 1** (1.000000 for the demo).
-- The **column sums** of $M$ are the average px0:
-  $$\sum_i M_{ij} = \frac{1}{N}\sum_k px_0^{(k)}[j] \underbrace{\textstyle\sum_i px_1^{(k)}[i]}_{=1} = P(X_0 = j \mid \text{spike}).$$
+- Every outer product of two distributions sums to 1, so **$`M`$ sums to 1** (1.000000 for the demo).
+- The **column sums** of $`M`$ are the average px0:
+  ```math
+  \sum_i M_{ij} = \frac{1}{N}\sum_k px_0^{(k)}[j] \underbrace{\textstyle\sum_i px_1^{(k)}[i]}_{=1} = P(X_0 = j \mid \text{spike})
+  ```
   So the joint SDO already contains the **distribution of states at which the neuron fires**.
 
 ![sdo anatomy](img/03_sdo_anatomy.png)
 
-*(a) The joint SDO $M$ for VE × unit 4: almost all of its mass is in the top-right corner. (b) Its
+*(a) The joint SDO $`M`$ for VE × unit 4: almost all of its mass is in the top-right corner. (b) Its
 column sums, i.e. where the signal was just before the spikes (blue), compared with where it is over
 all time (grey). The unit fires mostly at states 14–18 (mean 15.7), while the signal as a whole
 spends most of its time around state 7–11 (mean 11.1). This is the **selection effect** of blind
@@ -403,42 +425,48 @@ does**.
 
 | | |
 |---|---|
-| **Code** | `sdo3` (returns $L$ as well as $M$), `normsdo` (`sdo/sdo_utils.py`) |
+| **Code** | `sdo3` (returns $`L`$ as well as $`M`$), `normsdo` (`sdo/sdo_utils.py`) |
 | **MATLAB** | `SAT.compute.sdo3`, `SAT.sdoUtils.normsdo` |
-| **In** | the joint SDO $M$ |
-| **Out** | `sdos[u]` ($L$, the differential SDO, 20 × 20); `normsdo(L, M)` (the conditional form) |
+| **In** | the joint SDO $`M`$ |
+| **Out** | `sdos[u]` ($`L`$, the differential SDO, 20 × 20); `normsdo(L, M)` (the conditional form) |
 
-**What happens.** `sdo3` returns, along with $M$,
+**What happens.** `sdo3` returns, along with $`M`$,
 
-$$L = M - \operatorname{diag}\big(\text{column sums of } M\big).$$
+```math
+L = M - \mathrm{diag}\big(\text{column sums of } M\big)
+```
 
-This subtracts $P(X_0 = j)$ from each diagonal entry $M_{jj}$. To see what $L$ means, write
-$M = T \operatorname{diag}(p_0)$, where $T = P(x_1 \mid x_0, \text{spike})$ is the conditional (each
+This subtracts $`P(X_0 = j)`$ from each diagonal entry $`M_{jj}`$. To see what $`L`$ means, write
+$`M = T \mathrm{diag}(p_0)`$, where $`T = P(x_1 \mid x_0, \text{spike})`$ is the conditional (each
 column of the joint is the conditional column times how often we started there), and
-$p_0 = P(x_0 \mid \text{spike})$. Then
+$`p_0 = P(x_0 \mid \text{spike})`$. Then
 
-$$L = T\operatorname{diag}(p_0) - \operatorname{diag}(p_0) = (T - I)\operatorname{diag}(p_0).$$
+```math
+L = T\mathrm{diag}(p_0) - \mathrm{diag}(p_0) = (T - I)\mathrm{diag}(p_0)
+```
 
-So **$L$ is the change operator $T - I$ from [§1.4](#14-the-change-operator), with each column weighted by
-how often spikes started in that state.** As expected, every column of $L$ sums to 0 (the largest
-deviation in the demo is $2 \times 10^{-17}$, i.e. rounding error).
+So **$`L`$ is the change operator $`T - I`$ from [§1.4](#14-the-change-operator), with each column weighted by
+how often spikes started in that state.** As expected, every column of $`L`$ sums to 0 (the largest
+deviation in the demo is $`2 \times 10^{-17}`$, i.e. rounding error).
 
-Dividing each column of $L$ by the column sum of $M$ (that is what `normsdo` does) removes the weight
+Dividing each column of $`L`$ by the column sum of $`M`$ (that is what `normsdo` does) removes the weight
 and leaves the **conditional change operator**:
 
-$$\tilde L = \texttt{normsdo}(L, M) = T - I = P(x_1 \mid x_0, \text{spike}) - I.$$
+```math
+\tilde L = \mathrm{normsdo}(L, M) = T - I = P(x_1 \mid x_0, \text{spike}) - I
+```
 
 Columns in which the unit never fired have no information. `normsdo` sets them to 0 (and the conditional
 joint to the identity: "no data, assume nothing changes").
 
 **This division is the conditioning step.** It is exactly what removes blind spot 2. After it, column
-$j$ answers *"given that the signal was in state $j$ when the neuron fired, where did it go?"*, whether
+$`j`$ answers *"given that the signal was in state $`j`$ when the neuron fired, where did it go?"*, whether
 the neuron fired there 3 times or 300 times. (How often it fired there affects only how *reliable*
 that column is. Steps 8–10 deal with reliability.)
 
 Back to the figure above:
-- **(c)** $T = P(x_1 \mid x_0, \text{spike})$. Each column is a distribution and sums to 1.
-- **(d)** $\tilde L = T - I$, drawn with the toolkit's SDO colour map: teal is negative (probability
+- **(c)** $`T = P(x_1 \mid x_0, \text{spike})`$. Each column is a distribution and sums to 1.
+- **(d)** $`\tilde L = T - I`$, drawn with the toolkit's SDO colour map: teal is negative (probability
   leaving), white is zero, red/orange is positive (probability arriving). The diagonal is teal because
   that is where probability leaves from.
 
@@ -450,17 +478,19 @@ Back to the figure above:
   diagonal.
 - **Columns 1–4** are blank: the neuron (almost) never fired there.
 
-**The SDO as a prediction machine.** Because $\tilde L = T - I$,
+**The SDO as a prediction machine.** Because $`\tilde L = T - I`$,
 
-$$\widehat{px_1} = px_0 + \tilde L\, px_0 = T\, px_0.$$
+```math
+\widehat{px_1} = px_0 + \tilde L\, px_0 = T\, px_0
+```
 
 Given the state distribution before a spike, the SDO predicts the distribution after it. Step 12 tests
 exactly this prediction.
 
 **Two normalisations you will see in plots.** `plotJointDiffSDO` draws the SDOs in two ways:
-- **`'unity'`**: each matrix divided by its own column sums ($T - I$ above). This shows the
+- **`'unity'`**: each matrix divided by its own column sums ($`T - I`$ above). This shows the
   per-state effect.
-- **`'px0'`**: each matrix *reparameterised* to the **unit's** $p(x_0)$ (see Step 9). This shows the
+- **`'px0'`**: each matrix *reparameterised* to the **unit's** $`p(x_0)`$ (see Step 9). This shows the
   effect weighted by how often the neuron actually fires in each state, and puts the unit, background
   and shuffle matrices on the same footing.
 
@@ -482,7 +512,9 @@ The **spike-triggered impulse-response probability distribution** (STIRPD) uses 
 around each spike (20 before, 20 after). Instead of pooling each window into one histogram, it makes a
 separate histogram **for every time bin**, across all 444 spikes:
 
-$$\text{STIRPD}[i, t] = \frac{\#\{\text{spikes whose state at offset } t \text{ is } i\}}{N_\text{spikes}}.$$
+```math
+\text{STIRPD}[i, t] = \frac{\#\{\text{spikes whose state at offset } t \text{ is } i\}}{N_{\text{spikes}}}
+```
 
 Each column sums to 1. It is the probabilistic version of the spike-triggered average: instead of one
 mean curve, a full distribution at each time offset.
@@ -519,18 +551,20 @@ spikes within 10 ms of those limits.)
    the cost down. Trials shorter than 10 000 samples use every sample.
 3. Run `sdo3` on them, add up over trials, and divide by the total number of draws (30 000).
 
-**What it means.** The background joint SDO is $P(x_0, x_1)$ for a **random moment** in the recording,
+**What it means.** The background joint SDO is $`P(x_0, x_1)`$ for a **random moment** in the recording,
 and its conditional form is
 
-$$P(x_1 \mid x_0) - I \quad\text{(no conditioning on a spike)}:$$
+```math
+P(x_1 \mid x_0) - I \quad\text{(no conditioning on a spike)}
+```
 
-the signal's **own dynamics** over 10 ms. Where does VE go from state $j$, in general? This is the
+the signal's **own dynamics** over 10 ms. Where does VE go from state $`j`$, in general? This is the
 "teams that did *not* get a half-time talk" of the analogy. It answers blind spot 3: if the unit's
-$P(x_1 \mid x_0, \text{spike})$ looks just like the background $P(x_1 \mid x_0)$, the spike adds nothing
+$`P(x_1 \mid x_0, \text{spike})`$ looks just like the background $`P(x_1 \mid x_0)`$, the spike adds nothing
 beyond what the signal was going to do anyway.
 
 Note that the background's column sums (grey bars in Step 4b) are the **time-occupancy** of each state.
-They are very different from the unit's $p(x_0)$, which is why Step 9 is needed before comparing the
+They are very different from the unit's $`p(x_0)`$, which is why Step 9 is needed before comparing the
 two.
 
 ---
@@ -568,7 +602,7 @@ count and rhythm**. An SDO entry is interesting only if it falls **outside** the
 
 ![null comparison](img/04_null_comparison.png)
 
-*All four panels are in conditional form, $P(x_1 \mid x_0) - I$. (a) The unit. (b) The background. (c)
+*All four panels are in conditional form, $`P(x_1 \mid x_0) - I`$. (a) The unit. (b) The background. (c)
 The mean of the 1000 shuffles. (b) and (c) look almost the same: spikes placed at random times
 behave like random moments. Both show the signal's own dynamics, mostly small moves around the
 diagonal that drift upward at high states. (d) Unit minus shuffle mean, i.e. the part of (a) that is
@@ -591,31 +625,33 @@ grouping, which is off by default.
 |---|---|
 | **Code** | `reparameterize_sdo` (`sdo/sdo_utils.py`), `get_unit_bkgd_shuff_matrices` (`sdo/stats.py`) |
 | **MATLAB** | `SAT.sdoUtils.reparameterizeSdo`, `get_UnitBkgdShuff_Matrices` |
-| **In** | any SDO pair $(L, M)$ (background, shuffles), plus the unit's joint SDO |
+| **In** | any SDO pair $`(L, M)`$ (background, shuffles), plus the unit's joint SDO |
 | **Out** | the same SDO, re-expressed as if it had the **unit's** starting-state distribution |
 
 **The problem.** We now have three raw differential SDOs: unit, background and shuffles. Each is
-$(T - I)\operatorname{diag}(p_0)$, but each has a **different $p_0$**:
-- the unit's $p_0$ is concentrated at states 14–18 (where it fires);
-- the background's $p_0$ is the overall time-occupancy, centred around 7–11;
-- each shuffle's $p_0$ is somewhere in between and varies from shuffle to shuffle.
+$`(T - I)\mathrm{diag}(p_0)`$, but each has a **different $`p_0`$**:
+- the unit's $`p_0`$ is concentrated at states 14–18 (where it fires);
+- the background's $`p_0`$ is the overall time-occupancy, centred around 7–11;
+- each shuffle's $`p_0`$ is somewhere in between and varies from shuffle to shuffle.
 
 Compare the raw matrices directly and they will differ simply because they **start from different
 places**. That is blind spot 2 again, in a new form.
 
-**The fix.** Keep each matrix's own **dynamics** $T - I$, but give it the **unit's** weights:
+**The fix.** Keep each matrix's own **dynamics** $`T - I`$, but give it the **unit's** weights:
 
-$$\text{reparam}(L, M;\ p_0^{\text{unit}}) = \underbrace{\texttt{normsdo}(L, M)}_{T - I}\ \operatorname{diag}\!\big(p_0^{\text{unit}}\big).$$
+```math
+\text{reparam}(L, M;\ p_0^{\text{unit}}) = \underbrace{\mathrm{normsdo}(L, M)}_{T - I}\ \mathrm{diag}\!\big(p_0^{\text{unit}}\big)
+```
 
 This answers: **"if the background (or a shuffle) had started from the same states as the real spikes,
 what would its differential SDO look like?"** Now any remaining difference between the unit and a
 reparameterised shuffle comes from **different dynamics**, not from different starting points. This is
-conditioning on $x_0$ again, written as a re-weighting.
+conditioning on $`x_0`$ again, written as a re-weighting.
 
 ![reparameterise](img/05_reparameterise.png)
 
 *(a) The raw background SDO is weighted by time-occupancy, so its mass sits at states 5–12. (b) The same
-background dynamics, reweighted to the unit's $p(x_0)$: the mass moves to states 13–19, where the
+background dynamics, reweighted to the unit's $`p(x_0)`$: the mass moves to states 13–19, where the
 unit actually fires. (c) The unit's raw SDO. A fair comparison is (b) against (c), not (a) against
 (c). In (c), from the same starting states, the probability goes much higher (18–20) than in (b).*
 
@@ -635,13 +671,13 @@ This is why the statistics in Step 10 (and the `'px0'` figures) compare the unit
 
 **The logic is the same for every test, and needs no distributional assumptions:**
 
-1. Choose a **distance** $D$ between an SDO and the **mean of the shuffles**.
-2. Compute it for the unit: $D_\text{unit}$.
-3. Compute it for **each shuffle**: $D_1, \dots, D_{1000}$. These 1000 values show how far a "chance"
+1. Choose a **distance** $`D`$ between an SDO and the **mean of the shuffles**.
+2. Compute it for the unit: $`D_{\text{unit}}`$.
+3. Compute it for **each shuffle**: $`D_1, \dots, D_{1000}`$. These 1000 values show how far a "chance"
    SDO typically lies from the shuffle mean, i.e. the **null distribution**.
-4. Call the unit significant if $D_\text{unit}$ is larger than the $(1 - \alpha)$ quantile of the null
-   values, with $\alpha = 0.05$. When a test checks $n$ things at once (one per state), the threshold
-   becomes $1 - 0.05/n$ (**Bonferroni correction**: with many tries, each one must clear a stricter
+4. Call the unit significant if $`D_{\text{unit}}`$ is larger than the $`(1 - \alpha)`$ quantile of the null
+   values, with $`\alpha = 0.05`$. When a test checks $`n`$ things at once (one per state), the threshold
+   becomes $`1 - 0.05/n`$ (**Bonferroni correction**: with many tries, each one must clear a stricter
    bar so the overall false-alarm rate stays near 5%).
 
 The same is done for the background ("is the background itself unusual compared with the shuffles?",
@@ -652,9 +688,9 @@ the muscle doesn't matter"). The p-value is simply "how often does chance produc
 extreme?".
 
 **`performStats`** computes distances between every pair of {Unit, Bkgd, Shuff, MeanShuff}:
-- **KL divergence** $D_{KL}(P\Vert Q) = \sum P \log_2 (P/Q)$: how many extra bits you need to describe
-  $P$ if you assume $Q$. It is 0 when the two are equal. It is computed on the whole joint table and on
-  the $p(x_0)$ marginals.
+- **KL divergence** $`D_{KL}(P\Vert Q) = \sum P \log_2 (P/Q)`$: how many extra bits you need to describe
+  $`P`$ if you assume $`Q`$. It is 0 when the two are equal. It is computed on the whole joint table and on
+  the $`p(x_0)`$ marginals.
 - **Sum of squared errors** between reparameterised differential SDOs, and between reparameterised joint
   SDOs.
 - **Up/down balance:** for each starting state, (probability moving up) − (probability moving down),
@@ -663,14 +699,14 @@ extreme?".
 
 **`testStatSig`** turns six of these into significant / not-significant, and adds an **element-wise**
 test: each of the 400 cells of the unit's differential SDO is compared with the null distribution of
-that cell over the 1000 reparameterised shuffles, with Bonferroni $0.05/400$.
+that cell over the 1000 reparameterised shuffles, with Bonferroni $`0.05/400`$.
 
 **Results for the demo pair (seed 0):**
 
 | Test (name in `isSig_Unit`) | What it actually measures | Unit significant? |
 |---|---|---|
 | `kld_px0_raw` | KL of the full joint SDO vs. the shuffle mean (\*) | **yes** |
-| `kld2_px1px0_px0Normed` | KL of the $p(x_0)$ marginals (\*) (\*\*) | no |
+| `kld2_px1px0_px0Normed` | KL of the $`p(x_0)`$ marginals (\*) (\*\*) | no |
 | `sse_sdoMat_px0Normed` | squared difference of reparameterised differential SDOs | **yes** |
 | `sse_px1px0_px0Normed` | squared difference of reparameterised joint SDOs | **yes** |
 | `se_upDown_xWise_raw` | up/down balance, per starting state (\*\*\*) | 0 of 20 |
@@ -683,9 +719,9 @@ after accounting for where the neuron fires.**
 
 Notes on MATLAB behaviour that the port keeps (all in `PORTING_NOTES.md`):
 - (\*) The **names of the two KL fields are swapped** in MATLAB: `kld_px0_*` holds the 2-D (whole-table)
-  KL and `kld2_px1px0_*` holds the $p(x_0)$ KL.
-- (\*\*) For the unit, this test compares the unit's $p(x_0)$ with the reparameterised shuffle mean,
-  whose $p(x_0)$ *is* the unit's by construction. The unit value is therefore about 0 (5.7e-7 here) and
+  KL and `kld2_px1px0_*` holds the $`p(x_0)`$ KL.
+- (\*\*) For the unit, this test compares the unit's $`p(x_0)`$ with the reparameterised shuffle mean,
+  whose $`p(x_0)`$ *is* the unit's by construction. The unit value is therefore about 0 (5.7e-7 here) and
   can essentially never be significant.
 - (\*\*\*) A loop-variable bug in `testStatSig` means the per-state test can never come out
   significant. `fix_state_wise=True` (off by default) tests each state on its own; with it and
@@ -702,12 +738,12 @@ a valid operator (`conformsdo`). The figures are:
 
 | File | What it shows | How to read it |
 |---|---|---|
-| `01_jointdiff_px0` | Top: differential SDOs of unit, background and shuffle mean, all **reparameterised to the unit's $p(x_0)$**. Bottom: the joint SDOs | Compare the unit with the others column by column; the weighting is the same for all three |
-| `02_jointdiff_unity` | The same, in **conditional form** ($T - I$) | The per-state effect, ignoring how often each state was visited |
+| `01_jointdiff_px0` | Top: differential SDOs of unit, background and shuffle mean, all **reparameterised to the unit's $`p(x_0)`$**. Bottom: the joint SDOs | Compare the unit with the others column by column; the weighting is the same for all three |
+| `02_jointdiff_unity` | The same, in **conditional form** ($`T - I`$) | The per-state effect, ignoring how often each state was visited |
 | `03_split_symmetry` | The SDO split into a **drift** part (net movement in one direction) and a **diffusion** part (symmetric spreading) | Drift means the spike *pushes*; diffusion means the spike makes the next state *less certain*. (MATLAB draws the full SDO in every panel and uses the split only for the colour scaling; this is kept) |
 | `04_rising_falling` | For each starting state, the net up-minus-down probability: unit (red) against the shuffle mean ± Bonferroni band (blue) | Red outside the blue band means the spike moves the signal up or down more than chance does |
 | `05_array_sig` | Which cells of the SDO are significant, and where the unit's total squared deviation falls in the shuffle distribution | A map of the reliable parts of the SDO |
-| `06_px0_sig` | The unit's $p(x_0)$ against the shuffles', and the null distribution of a KL statistic (labelled as the $p(x_0)$ KL, but holding the whole-table KL; see Step 10) | Shows whether the neuron fires in particular states |
+| `06_px0_sig` | The unit's $`p(x_0)`$ against the shuffles', and the null distribution of a KL statistic (labelled as the $`p(x_0)`$ KL, but holding the whole-table KL; see Step 10) | Shows whether the neuron fires in particular states |
 | `07_quiver` | One arrow per starting state: total probability moving up (blue) and down (green), and staying (orange) | A compact picture of the direction of the effect |
 | `08_shear` | The SDO sheared so the diagonal is horizontal: the row is the size of the move, the column the starting state | Shows whether moves are bigger from some starting states |
 | `09_stirpd` | The STIRPD (Step 6) | The time course |
@@ -724,22 +760,24 @@ a valid operator (`conformsdo`). The figures are:
 | **Out** | per hypothesis and per spike: prediction errors; significance tests; 17 figures |
 
 Steps 1–10 show that the SDO is *different from chance*. Step 12 asks a stricter question: **is the
-SDO a better *model* than simpler explanations?** Several competing hypotheses $H$ are each written as a
+SDO a better *model* than simpler explanations?** Several competing hypotheses $`H`$ are each written as a
 change operator, and each one predicts every spike's px1 from its px0:
 
-$$\widehat{px_1} = \text{normalise}\big(px_0 + H\, px_0\big).$$
+```math
+\widehat{px_1} = \text{normalise}\big(px_0 + H\, px_0\big)
+```
 
 | | Name | Operator | The hypothesis in words |
 |---|---|---|---|
-| **H1** | `t0t1` | $0$ | "Nothing changes in 10 ms": $\widehat{px_1} = px_0$ |
-| **H2** | `gauss` | a Gaussian blur ($\sigma = 1$ state), turned into a change operator (column sums subtracted on the diagonal) | "The state just spreads out randomly by about ±1" |
-| **H3** | `STA` | $\bar p_1 \mathbf 1^{\mathsf T} - I$ | "After a spike the signal goes to the **average post-spike distribution**, whatever its starting state." This is the spike-triggered average and does not condition on $x_0$ |
-| **H4** | `bck` | background $P(x_1 \mid x_0) - I$ | "The signal follows its **normal dynamics**; the spike adds nothing" |
-| **H5** | `mkv` | $(\text{1-sample Markov matrix})^{20} - I$ | "The signal keeps doing what it was doing just before the spike." The sample-to-sample transitions are estimated from the pre-spike windows and run forward 20 steps (10 ms) |
+| **H1** | `t0t1` | $`0`$ | "Nothing changes in 10 ms": $`\widehat{px_1} = px_0`$ |
+| **H2** | `gauss` | a Gaussian blur ($`\sigma = 1`$ state), turned into a change operator (column sums subtracted on the diagonal) | "The state just spreads out randomly by about ±1" |
+| **H3** | `STA` | $`\bar p_1 \mathbf 1^{\mathsf T} - I`$ | "After a spike the signal goes to the **average post-spike distribution**, whatever its starting state." This is the spike-triggered average and does not condition on $`x_0`$ |
+| **H4** | `bck` | background $`P(x_1 \mid x_0) - I`$ | "The signal follows its **normal dynamics**; the spike adds nothing" |
+| **H5** | `mkv` | $`(\text{1-sample Markov matrix})^{20} - I`$ | "The signal keeps doing what it was doing just before the spike." The sample-to-sample transitions are estimated from the pre-spike windows and run forward 20 steps (10 ms) |
 | **H6** | `staBck` | background dynamics combined with the average spike-triggered shift | "Normal dynamics **plus** a fixed average kick from the spike" |
-| **H7** | `SDO` | $P(x_1 \mid x_0, \text{spike}) - I$ | "The spike's effect **depends on the starting state**", i.e. the SDO |
+| **H7** | `SDO` | $`P(x_1 \mid x_0, \text{spike}) - I`$ | "The spike's effect **depends on the starting state**", i.e. the SDO |
 
-Each hypothesis drops one ingredient. H3 has no conditioning on $x_0$, H4 has no spike, H5 has only
+Each hypothesis drops one ingredient. H3 has no conditioning on $`x_0`$, H4 has no spike, H5 has only
 the pre-spike trend, and H6 has an additive effect that is the same in every state. If H7 predicts
 better than all of them, the state-dependent spike effect is doing real work.
 
@@ -792,12 +830,12 @@ The 17 prediction figures (`pred01`–`pred17`) show these errors:
 
 ## Part 3: what an SDO does and does not tell you
 
-**It is a conditional, predictive relationship, not proof of causation.** $P(x_1 \mid x_0, \text{spike})$
+**It is a conditional, predictive relationship, not proof of causation.** $`P(x_1 \mid x_0, \text{spike})`$
 describes what *follows* spikes, from a given starting state. The comparisons with background and
 shuffles rule out "it would have happened anyway" and "it is what any spike train would give". They
 cannot rule out a **common cause**: if the same central command drives both this neuron and the
 muscle, the neuron's spikes will be followed by muscle activity without causing it. Conditioning on
-$x_0$ controls only for what is captured by the 10 ms state just before the spike. The H5 (Markov)
+$`x_0`$ controls only for what is captured by the 10 ms state just before the spike. The H5 (Markov)
 result above is a reminder that the recent *trend* also carries a lot of information.
 
 **The answers depend on choices:**
@@ -809,11 +847,11 @@ result above is a reminder that the recent *trend* also carries a lot of informa
 - **Shuffle method** (ISI): this decides which features of the spike train the null keeps.
 
 **Sparse columns are unreliable.** A column of the conditional SDO built from a handful of spikes is
-noisy, even though `normsdo` makes it sum to 1 like a well-sampled one. Always look at $p(x_0)$
+noisy, even though `normsdo` makes it sum to 1 like a well-sampled one. Always look at $`p(x_0)`$
 (Step 4b) next to a conditional SDO.
 
 **One pair at a time.** The demo computes 143 SDOs, and each is tested separately. Across that many
-pairs, some will pass at $p < 0.05$ by chance unless you correct for the number of pairs too.
+pairs, some will pass at $`p < 0.05`$ by chance unless you correct for the number of pairs too.
 
 ---
 
@@ -821,15 +859,15 @@ pairs, some will pass at $p < 0.05$ by chance unless you correct for the number 
 
 | Symbol | Meaning |
 |---|---|
-| $N$ | number of states (20) |
-| $x_0, x_1$ | the state before and after a spike |
-| $px_0, px_1$ | the state distribution in the 10 ms before / after one spike (a 20-vector) |
-| $p_0 = P(x_0 \mid \text{spike})$ | the average $px_0$: where the neuron fires (column sums of $M$) |
-| $M$ | joint SDO, $P(x_0, x_1 \mid \text{spike})$ (`sdos_joint`) |
-| $T$ | conditional / transition matrix, $P(x_1 \mid x_0, \text{spike})$ = `normsdo(M, M)` |
-| $L$ | differential SDO, $M - \operatorname{diag}(p_0) = (T - I)\operatorname{diag}(p_0)$ (`sdos`) |
-| $\tilde L$ | conditional differential SDO, $T - I$ = `normsdo(L, M)` |
-| rows / columns | **rows = after ($x_1$), columns = before ($x_0$)**, everywhere |
+| $`N`$ | number of states (20) |
+| $`x_0, x_1`$ | the state before and after a spike |
+| $`px_0, px_1`$ | the state distribution in the 10 ms before / after one spike (a 20-vector) |
+| $`p_0 = P(x_0 \mid \text{spike})`$ | the average $`px_0`$: where the neuron fires (column sums of $`M`$) |
+| $`M`$ | joint SDO, $`P(x_0, x_1 \mid \text{spike})`$ (`sdos_joint`) |
+| $`T`$ | conditional / transition matrix, $`P(x_1 \mid x_0, \text{spike})`$ = `normsdo(M, M)` |
+| $`L`$ | differential SDO, $`M - \mathrm{diag}(p_0) = (T - I)\mathrm{diag}(p_0)`$ (`sdos`) |
+| $`\tilde L`$ | conditional differential SDO, $`T - I`$ = `normsdo(L, M)` |
+| rows / columns | **rows = after ($`x_1`$), columns = before ($`x_0`$)**, everywhere |
 | below / above the diagonal | moves to higher / lower states |
 
 ## Appendix B: where each step lives in the code
